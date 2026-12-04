@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Runo — Online Multiplayer Card Game</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" aria-label="Runo">
+          <img src="/favicon.svg" alt="" class="brand-mark" />
+          <span class="brand-text">RUNO</span>
+        </div>
+        <div id="topbar-room-chip" class="room-chip hidden">
+          <span class="room-chip-code" id="topbar-room-code">------</span>
+          <button type="button" id="btn-copy-code-top" class="btn btn-ghost btn-sm" title="Copy room code">Copy</button>
+        </div>
+        <div id="conn-pill" class="conn-pill hidden" data-status="connecting" aria-live="polite">
+          <span class="conn-dot" aria-hidden="true"></span>
+          <span id="conn-label">Connecting</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="btn-rules" class="btn btn-ghost btn-sm" title="How to play">How to Play</button>
+        <button type="button" id="btn-sound" class="btn btn-ghost btn-icon" aria-pressed="true" title="Toggle sound effects">
+          <span id="sound-icon" aria-hidden="true">🔊</span>
+          <span class="sr-only">Toggle sound</span>
+        </button>
+        <button type="button" id="btn-side-toggle" class="btn btn-sm hidden" aria-expanded="false">
+          Table &amp; Chat
+          <span id="chat-unread-badge" class="badge-count hidden">0</span>
+        </button>
+        <button type="button" id="btn-leave-room" class="btn btn-danger btn-sm hidden">Leave</button>
+      </div>
+    </header>
+
+    <!-- Toasts -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- Main Menu View -->
+    <main id="view-menu" class="menu-view">
+      <section class="menu-hero">
+        <h1 class="menu-title">RUNO</h1>
+        <p class="menu-subtitle">Real-time card battles for 2–4 friends. Call RUNO! on your final card — or pay the price.</p>
+      </section>
+
+      <div id="menu-notice" class="notice-banner hidden" role="status">
+        <span id="menu-notice-text"></span>
+        <button type="button" id="btn-dismiss-notice" class="btn btn-ghost btn-sm">Dismiss</button>
+      </div>
+
+      <div class="menu-grid">
+        <!-- Create / Join Card -->
+        <section class="panel">
+          <h2>Play with Friends</h2>
+          <form id="form-menu" autocomplete="off">
+            <div class="field">
+              <label for="input-name">Your Name (1–20 characters)</label>
+              <input id="input-name" class="input" type="text" maxlength="20" placeholder="e.g. Ada" required />
+            </div>
+
+            <div class="menu-actions-row">
+              <button type="button" id="btn-create-room" class="btn btn-primary">Create New Room</button>
+            </div>
+
+            <div class="divider">or join by code</div>
+
+            <div class="field">
+              <label for="input-room-code">6-Character Room Code</label>
+              <div class="join-row">
+                <input id="input-room-code" class="input input-code" type="text" maxlength="6" placeholder="A1B2C3" spellcheck="false" />
+                <button type="submit" id="btn-join-room" class="btn">Join Room</button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- Active Lobbies -->
+        <section class="panel">
+          <h2>
+            <span>Active Lobbies</span>
+            <button type="button" id="btn-refresh-lobbies" class="btn btn-sm">Refresh</button>
+          </h2>
+          <div id="lobbies-list" class="lobbies-list" aria-live="polite">
+            <div class="empty-state">Loading active lobbies…</div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Room Workspace (Lobby / Playing / Finished + Side Panel) -->
+    <div id="view-room" class="room-layout hidden">
+      <main class="room-main">
+        <!-- Waiting Room / Lobby -->
+        <section id="subview-lobby" class="panel lobby-card hidden">
+          <div class="room-code-hero">
+            <div>
+              <div class="side-section-title">Room Code</div>
+              <div id="lobby-code" class="room-code-big">------</div>
+            </div>
+            <div class="menu-actions-row">
+              <button type="button" id="btn-copy-code-lobby" class="btn btn-sm">Copy Code</button>
+              <button type="button" id="btn-copy-invite" class="btn btn-sm">Copy Invite Link</button>
+            </div>
+          </div>
+
+          <div>
+            <h2 style="margin-bottom: 10px;"><span>Seats (<span id="lobby-seat-count">0</span>/4)</span></h2>
+            <div id="lobby-seats" class="seats-grid"></div>
+          </div>
+
+          <div class="lobby-footer">
+            <button type="button" id="btn-lobby-deal" class="btn btn-primary hidden">Deal Cards</button>
+            <p id="lobby-status-msg" class="helper-text"></p>
+          </div>
+        </section>
+
+        <!-- Active Game Table -->
+        <section id="subview-table" class="table-view hidden" aria-label="Game table">
+          <!-- Opponents -->
+          <div id="opponents-row" class="opponents-row"></div>
+
+          <!-- Center Arena -->
+          <div class="center-arena">
+            <div class="arena-meta">
+              <div class="active-color-pill" id="active-color-pill">
+                <span class="color-swatch" id="active-color-swatch"></span>
+                <span>Active: <strong id="active-color-label">—</strong></span>
+              </div>
+              <div class="direction-pill" id="direction-pill">
+                <span id="direction-glyph" class="direction-glyph cw" aria-hidden="true">↻</span>
+                <span id="direction-label">Clockwise</span>
+              </div>
+            </div>
+
+            <div class="piles-row">
+              <div class="pile-slot">
+                <button type="button" id="btn-draw-pile" class="draw-pile-btn" title="Draw a card (ends your turn)">
+                  <div class="card-back-face">
+                    <div class="card-back-emblem">
+                      <span>RUNO</span>
+                    </div>
+                  </div>
+                  <span id="draw-pile-count" class="draw-count-badge">0</span>
+                </button>
+                <span id="draw-pile-label" class="pile-label">Draw</span>
+              </div>
+
+              <div class="pile-slot">
+                <div id="discard-pile-slot" class="discard-card-wrap"></div>
+                <span class="pile-label">Discard</span>
+              </div>
+            </div>
+
+            <div id="arena-log-strip" class="arena-log-strip" aria-live="polite"></div>
+          </div>
+
+          <!-- Player Hand Dock -->
+          <div id="hand-dock" class="hand-dock">
+            <div class="hand-header">
+              <div id="turn-status" class="turn-status">Waiting…</div>
+              <div class="hand-actions">
+                <button type="button" id="btn-call-runo" class="btn btn-runo hidden">RUNO!</button>
+                <span id="you-called-badge" class="pill pill-runo hidden">RUNO! CALLED</span>
+                <button type="button" id="btn-draw-inline" class="btn btn-sm hidden">Draw Card</button>
+              </div>
+            </div>
+            <div id="hand-cards" class="hand-cards" aria-label="Your hand"></div>
+          </div>
+        </section>
+
+        <!-- Round Results -->
+        <section id="subview-results" class="panel results-card hidden">
+          <div class="results-hero">
+            <span id="results-badge" class="results-badge">Round Complete</span>
+            <h2 id="results-title" class="results-title">Winner</h2>
+            <p id="results-subtitle" class="helper-text"></p>
+          </div>
+
+          <div id="standings-list" class="standings-list"></div>
+
+          <div class="lobby-footer">
+            <button type="button" id="btn-play-again" class="btn btn-primary hidden">Deal Next Round</button>
+            <p id="results-status-msg" class="helper-text"></p>
+          </div>
+        </section>
+      </main>
+
+      <!-- Side Panel: Chat, Players, Action Log -->
+      <aside id="side-panel" class="side-panel collapsed" aria-label="Room info and chat">
+        <div class="side-tabs">
+          <button type="button" class="side-tab active" data-tab="chat">Chat</button>
+          <button type="button" class="side-tab" data-tab="players">Players</button>
+          <button type="button" class="side-tab" data-tab="log">Log</button>
+          <button type="button" id="btn-side-close" class="btn btn-ghost btn-sm side-close-mobile" aria-label="Close panel">✕</button>
+        </div>
+
+        <div class="side-body">
+          <!-- Chat Tab -->
+          <div id="side-tab-chat" class="chat-pane">
+            <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+            <form id="form-chat" class="chat-form" autocomplete="off">
+              <div class="chat-input-row">
+                <input id="input-chat" class="input" type="text" maxlength="240" placeholder="Table talk…" />
+                <button type="submit" class="btn btn-primary btn-sm">Send</button>
+              </div>
+              <div id="chat-counter" class="chat-counter">0 / 240</div>
+            </form>
+          </div>
+
+          <!-- Players Tab -->
+          <div id="side-tab-players" class="hidden">
+            <div class="side-section-title">Players in Room</div>
+            <div id="side-players-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+
+          <!-- Log Tab -->
+          <div id="side-tab-log" class="hidden">
+            <div class="side-section-title">Recent Events</div>
+            <ul id="side-log-list" class="log-list"></ul>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Wild Color Picker Modal -->
+  <div id="modal-wild" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wild-modal-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="wild-modal-title">Pick the Active Color</h3>
+        <button type="button" id="btn-wild-close" class="btn btn-ghost btn-sm" aria-label="Cancel">✕</button>
+      </div>
+      <div class="color-picker-grid">
+        <button type="button" class="color-choice-btn red" data-color="red">Red</button>
+        <button type="button" class="color-choice-btn yellow" data-color="yellow">Yellow</button>
+        <button type="button" class="color-choice-btn green" data-color="green">Green</button>
+        <button type="button" class="color-choice-btn blue" data-color="blue">Blue</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-wild-cancel" class="btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="confirm-title">Confirm Action</h3>
+      </div>
+      <p id="confirm-message" style="margin:0;color:var(--text-muted);"></p>
+      <div class="modal-actions">
+        <button type="button" id="btn-confirm-cancel" class="btn">Cancel</button>
+        <button type="button" id="btn-confirm-ok" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- How to Play Modal -->
+  <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="rules-title">How to Play Runo</h3>
+        <button type="button" id="btn-rules-close" class="btn btn-ghost btn-sm" aria-label="Close">✕</button>
+      </div>
+
+      <div class="rules-callout">
+        <strong>Key House Rule — Calling RUNO!:</strong> You can only press <strong>RUNO!</strong> on <strong>your own turn</strong> when you have <strong>exactly 1 card left</strong>, before playing it. Calling does not end your turn. If you try to play your last card without calling RUNO! first, the card stays in your hand, you draw <strong>2 penalty cards</strong>, and your turn ends!
+      </div>
+
+      <ul class="rules-list">
+        <li><strong>Deck &amp; Deal:</strong> 108 cards (4 colors with one 0, two each of 1–9, Skip, Reverse, +2, plus 4 Wild and 4 Wild +4). Everyone starts with 7 cards. The opening discard is always a number card (0–9).</li>
+        <li><strong>Your Turn:</strong> Play one matching card (same active color, same number/symbol, or any Wild) OR draw 1 card. <strong>Drawing always ends your turn</strong>, even if the drawn card is playable.</li>
+        <li><strong>Wild &amp; Wild +4:</strong> Always legal to play — even if you hold cards matching the active color. There are no +4 challenges.</li>
+        <li><strong>Action Cards:</strong> <strong>Skip</strong> skips the next player. <strong>Reverse</strong> flips turn direction (and acts as a Skip in 2-player games). <strong>+2 / Wild +4</strong> forces the next player to draw 2 or 4 cards and lose their turn. <strong>No stacking</strong>, no jump-ins, no 7–0 swaps.</li>
+        <li><strong>Winning:</strong> Empty your hand first to win the round and earn +1 win. Final action cards still take effect (e.g., a winning +2 still makes the next player draw 2).</li>
+        <li><strong>Rooms &amp; Disconnects:</strong> 2–4 players per room. Refreshing or reconnecting returns you to your seat with your hand intact. Leaving or removing someone mid-round cancels the round.</li>
+      </ul>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-rules-done" class="btn btn-primary">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

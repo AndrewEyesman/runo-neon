@@ -1,0 +1,14 @@
+{
+  "name": "runo-neon",
+  "version": "1.0.0",
+  "description": "Runo — real-time online multiplayer UNO-style card game with house rules (zero dependencies)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "deploy": "node scripts/deploy.js"
+  }
+}
